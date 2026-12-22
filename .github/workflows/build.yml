@@ -37,7 +37,7 @@ jobs:
           cp /tmp/dw_backup/pubspec.yaml pubspec.yaml 2>/dev/null || true
           flutter pub get
 
-      - name: Set Android compileSdk and targetSdk to 36
+      - name: Force compileSdk 36 on app and plugins
         run: |
           for f in android/app/build.gradle android/app/build.gradle.kts; do
             if [ -f "$f" ]; then
@@ -45,6 +45,7 @@ jobs:
               sed -i -E 's/(targetSdk|targetSdkVersion)[[:space:]]*=*[[:space:]]*(flutter\.targetSdkVersion|[0-9]+)/\1 = 36/g' "$f"
             fi
           done
+          find "$HOME/.pub-cache" -path "*file_picker*/android/build.gradle" -exec sed -i -E 's/(compileSdk|compileSdkVersion)[[:space:]]*=*[[:space:]]*[0-9]+/\1 36/g' {} + 2>/dev/null || true
           if [ -f android/local.properties ]; then
             grep -vE '^(flutter\.compileSdkVersion|flutter\.targetSdkVersion)=' android/local.properties > /tmp/lp.tmp || true
             printf 'flutter.compileSdkVersion=36\nflutter.targetSdkVersion=36\n' >> /tmp/lp.tmp
