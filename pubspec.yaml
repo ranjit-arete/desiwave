@@ -1,5 +1,5 @@
 name: spotify_ui
-description: Simple Spotify style UI
+description: DesiWave - Indie music, AI songs, podcasts and stories with Supabase
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -9,6 +9,9 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  audioplayers: ^6.1.0
+  supabase_flutter: ^2.8.0
+  file_picker: ^8.1.4
 
 dev_dependencies:
   flutter_test:

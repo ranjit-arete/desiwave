@@ -46,5 +46,5 @@ jobs:
         uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: spotify-ui-debug-apk
+          name: desiwave-debug-apk
           path: build/app/outputs/flutter-apk/app-debug.apk
