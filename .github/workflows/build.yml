@@ -2,44 +2,42 @@ name: Build Flutter Debug APK
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ main ]
   workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout repo
         uses: actions/checkout@v4
 
       - name: Backup custom Dart code and pubspec
         run: |
-          mkdir -p /tmp/spotify_backup
-          cp lib/main.dart /tmp/spotify_backup/main.dart
-          cp pubspec.yaml /tmp/spotify_backup/pubspec.yaml
+          mkdir -p /tmp/dw_backup
+          cp -r lib /tmp/dw_backup/lib 2>/dev/null || true
+          cp pubspec.yaml /tmp/dw_backup/pubspec.yaml 2>/dev/null || true
 
       - name: Setup Flutter SDK
         uses: subosito/flutter-action@v2
         with:
-          channel: 'stable'
+          channel: stable
           cache: true
 
       - name: Scaffold Android project if missing
         run: |
-          if [ ! -d "android" ]; then
-            flutter create --platforms=android --project-name spotify_ui .
-            cp /tmp/spotify_backup/main.dart lib/main.dart
-            cp /tmp/spotify_backup/pubspec.yaml pubspec.yaml
-            sed -i 's/^name: .*/name: spotify_ui/' pubspec.yaml
+          if [ ! -d android ]; then
+            flutter create --platforms=android --org com.desiwave.app .
           fi
 
-      - name: Check Flutter & dependencies
+      - name: Restore custom Dart code and pubspec
         run: |
-          flutter --version
+          rm -rf lib
+          cp -r /tmp/dw_backup/lib lib 2>/dev/null || true
+          cp /tmp/dw_backup/pubspec.yaml pubspec.yaml 2>/dev/null || true
           flutter pub get
 
-            - name: Set Android compileSdk and targetSdk to 36
+      - name: Set Android compileSdk and targetSdk to 36
         run: |
           if [ -f android/app/build.gradle ]; then
             sed -i -E 's/compileSdk[[:space:]]*=*[[:space:]]*(flutter\.compileSdkVersion|[0-9]+)/compileSdk = 36/g' android/app/build.gradle
@@ -50,12 +48,14 @@ jobs:
             sed -i -E 's/targetSdk[[:space:]]*=[[:space:]]*(flutter\.targetSdkVersion|[0-9]+)/targetSdk = 36/g' android/app/build.gradle.kts
           fi
 
-- name: Build Debug APK
-        run: flutter build apk --debug
+      - name: Build Debug APK
+        run: |
+          flutter build apk --debug \
+            --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }} \
+            --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
-        if: always()
         with:
           name: desiwave-debug-apk
           path: build/app/outputs/flutter-apk/app-debug.apk
