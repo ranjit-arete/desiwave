@@ -19,29 +19,32 @@ jobs:
           cp lib/main.dart /tmp/spotify_backup/main.dart
           cp pubspec.yaml /tmp/spotify_backup/pubspec.yaml
 
-      - name: Setup Flutter
+      - name: Setup Flutter SDK
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.24.0'
           channel: 'stable'
           cache: true
 
       - name: Scaffold Android project if missing
         run: |
           if [ ! -d "android" ]; then
-            flutter create .
+            flutter create --platforms=android --project-name spotify_ui .
             cp /tmp/spotify_backup/main.dart lib/main.dart
             cp /tmp/spotify_backup/pubspec.yaml pubspec.yaml
+            sed -i 's/^name: .*/name: spotify_ui/' pubspec.yaml
           fi
 
-      - name: Install dependencies
-        run: flutter pub get
+      - name: Check Flutter & dependencies
+        run: |
+          flutter --version
+          flutter pub get
 
       - name: Build Debug APK
         run: flutter build apk --debug
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: spotify-ui-debug-apk
           path: build/app/outputs/flutter-apk/app-debug.apk
