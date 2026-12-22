@@ -1,0 +1,47 @@
+name: Build Flutter Debug APK
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Backup custom Dart code and pubspec
+        run: |
+          mkdir -p /tmp/spotify_backup
+          cp lib/main.dart /tmp/spotify_backup/main.dart
+          cp pubspec.yaml /tmp/spotify_backup/pubspec.yaml
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.0'
+          channel: 'stable'
+          cache: true
+
+      - name: Scaffold Android project if missing
+        run: |
+          if [ ! -d "android" ]; then
+            flutter create .
+            cp /tmp/spotify_backup/main.dart lib/main.dart
+            cp /tmp/spotify_backup/pubspec.yaml pubspec.yaml
+          fi
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build Debug APK
+        run: flutter build apk --debug
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: spotify-ui-debug-apk
+          path: build/app/outputs/flutter-apk/app-debug.apk
