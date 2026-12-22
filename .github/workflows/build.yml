@@ -37,16 +37,46 @@ jobs:
           cp /tmp/dw_backup/pubspec.yaml pubspec.yaml 2>/dev/null || true
           flutter pub get
 
-      - name: Set Android compileSdk and targetSdk to 36
+      - name: Force Android compileSdk and targetSdk to 36
         run: |
-          if [ -f android/app/build.gradle ]; then
-            sed -i -E 's/compileSdk[[:space:]]*=*[[:space:]]*(flutter\.compileSdkVersion|[0-9]+)/compileSdk = 36/g' android/app/build.gradle
-            sed -i -E 's/targetSdk[[:space:]]*=*[[:space:]]*(flutter\.targetSdkVersion|[0-9]+)/targetSdk = 36/g' android/app/build.gradle
-          fi
-          if [ -f android/app/build.gradle.kts ]; then
-            sed -i -E 's/compileSdk[[:space:]]*=[[:space:]]*(flutter\.compileSdkVersion|[0-9]+)/compileSdk = 36/g' android/app/build.gradle.kts
-            sed -i -E 's/targetSdk[[:space:]]*=[[:space:]]*(flutter\.targetSdkVersion|[0-9]+)/targetSdk = 36/g' android/app/build.gradle.kts
-          fi
+          python3 - << 'PY'
+          from pathlib import Path
+          import re
+
+          for p in [Path("android/app/build.gradle"), Path("android/app/build.gradle.kts")]:
+              if p.exists():
+                  s = p.read_text()
+                  s = re.sub(r'compileSdk\s*=?\s*(flutter\.compileSdkVersion|\d+)', 'compileSdk = 36', s)
+                  s = re.sub(r'compileSdkVersion\s*=?\s*(flutter\.compileSdkVersion|\d+)', 'compileSdkVersion = 36', s)
+                  s = re.sub(r'targetSdk\s*=?\s*(flutter\.targetSdkVersion|\d+)', 'targetSdk = 36', s)
+                  s = re.sub(r'targetSdkVersion\s*=?\s*(flutter\.targetSdkVersion|\d+)', 'targetSdkVersion = 36', s)
+                  p.write_text(s)
+
+          lp = Path("android/local.properties")
+          if lp.exists():
+              lines = [l for l in lp.read_text().splitlines() if not l.startswith("flutter.compileSdkVersion=") and not l.startswith("flutter.targetSdkVersion=")]
+              lines += ["flutter.compileSdkVersion=36", "flutter.targetSdkVersion=36"]
+              lp.write_text("\n".join(lines) + "\n")
+
+          bg = Path("android/build.gradle")
+          if bg.exists():
+              s = bg.read_text()
+              hook = """
+subprojects { Project sub ->
+    sub.afterEvaluate {
+        if (sub.hasProperty('android')) {
+            sub.android {
+                if (compileSdkVersion == null || compileSdkVersion.toString().contains('34') || compileSdkVersion.toString().contains('35')) {
+                    compileSdk 36
+                }
+            }
+        }
+    }
+}
+"""
+              if "subprojects { Project sub ->" not in s:
+                  bg.write_text(s + "\n" + hook)
+          PY
 
       - name: Build Debug APK
         run: |
